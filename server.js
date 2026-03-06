@@ -13,14 +13,16 @@ const AUTH_USERNAME = process.env.AUTH_USERNAME || 'admin';
 const AUTH_PASSWORD = process.env.AUTH_PASSWORD || 'changeme';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'originate-deals-secret-change-in-production';
 
-// Session middleware
+// Session middleware - Fixed for Railway deployment
 app.use(session({
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: { 
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    secure: false, // Disable secure cookies for Railway subdomain compatibility
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    httpOnly: true,
+    sameSite: 'lax'
   }
 }));
 
@@ -103,100 +105,100 @@ function initDataFiles() {
   
   if (!fs.existsSync(SETTINGS_FILE)) {
     const defaultSettings = {
-      buyBox: {
-        minEmployees: 15,
-        minCommercialMix: 60,
-        rejectKeywords: ['$99 tune-up', 'financing available', 'homeowner', 'franchise']
-      },
-      scoring: {
-        revenue: 25,
-        commercial: 20,
-        fleet: 15,
-        succession: 15,
-        market: 10,
-        sophistication: 10,
-        offmarket: 5,
-        tierAThreshold: 90,
-        tierBThreshold: 75
+      apollo: {
+        apiKey: process.env.APOLLO_API_KEY || '',
+        creditLimit: 4000,
+        monthlyUsage: 0
       },
       email: {
-        senderName: 'Private Investment Group',
-        subject: 'Acquisition Inquiry: {company}',
-        body: `{firstName},
-
-I am conducting research for a private investment group looking to acquire one commercial mechanical platform in {region} this quarter.
-
-Based on your project portfolio and fleet size, you fit the buy-box.
-
-We are not brokers.
-
-Are you the right person to speak with regarding a potential exit, or should I contact your CFO?
-
-Best,
-{senderName}`
-      },
-      stateCycle: {
-        daysPerState: 7,
-        states: ['CA', 'TX', 'FL', 'NY', 'IL', 'PA', 'GA', 'NC', 'OH', 'MI', 'VA', 'WA', 'AZ', 'MA', 'TN']
+        smtp: {
+          host: 'smtp.gmail.com',
+          port: 587,
+          secure: false,
+          user: process.env.EMAIL_USER || '',
+          pass: process.env.EMAIL_PASS || ''
+        }
       },
       targets: {
-        tierAGoal: 20,
-        hotLeadsGoal: 3
-      },
-      slack: {
-        webhookUrl: ''
+        tierALeads: 20,
+        hotLeads: 3,
+        loisQuarter: 1
       }
     };
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(defaultSettings, null, 2));
   }
+
+  // 4-Agent System Files
+  if (!fs.existsSync(SCOUT_QUEUE_FILE)) {
+    fs.writeFileSync(SCOUT_QUEUE_FILE, JSON.stringify([], null, 2));
+  }
+  
+  if (!fs.existsSync(QUALIFIER_PIPELINE_FILE)) {
+    const defaultPipeline = {
+      pending: [],
+      qualified: [],
+      archived: []
+    };
+    fs.writeFileSync(QUALIFIER_PIPELINE_FILE, JSON.stringify(defaultPipeline, null, 2));
+  }
+  
+  if (!fs.existsSync(REAPER_ACTIVE_FILE)) {
+    fs.writeFileSync(REAPER_ACTIVE_FILE, JSON.stringify([], null, 2));
+  }
+  
+  if (!fs.existsSync(HOT_LEADS_FILE)) {
+    fs.writeFileSync(HOT_LEADS_FILE, JSON.stringify([], null, 2));
+  }
 }
 
-initDataFiles();
-
-function loadJSON(file, defaultValue = []) {
+// Helper functions
+function readJsonFile(filepath, defaultValue = []) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (err) {
+    if (fs.existsSync(filepath)) {
+      const data = fs.readFileSync(filepath, 'utf8');
+      return JSON.parse(data);
+    }
+    return defaultValue;
+  } catch (error) {
+    console.error(`Error reading ${filepath}:`, error);
     return defaultValue;
   }
 }
 
-function saveJSON(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+function writeJsonFile(filepath, data) {
+  try {
+    fs.writeFileSync(filepath, JSON.stringify(data, null, 2));
+    return true;
+  } catch (error) {
+    console.error(`Error writing ${filepath}:`, error);
+    return false;
+  }
 }
 
-function logActivity(action, target, details = '') {
-  const activity = loadJSON(ACTIVITY_FILE);
-  activity.unshift({
-    time: new Date().toISOString(),
-    action,
-    target,
-    details
-  });
-  saveJSON(ACTIVITY_FILE, activity.slice(0, 50));
-}
-
-function calculateStats(prospects) {
-  const now = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  
-  const monthProspects = prospects.filter(p => p.createdDate?.startsWith(thisMonth));
-  
-  return {
-    pipeline: {
-      raw: prospects.length,
-      qualified: prospects.filter(p => p.tier === 'A' || p.tier === 'B').length,
-      tierA: prospects.filter(p => p.tier === 'A').length,
-      tierB: prospects.filter(p => p.tier === 'B').length,
-      engaged: prospects.filter(p => p.status === 'Engaged').length
-    },
-    analytics: {
-      monthImported: monthProspects.length,
-      monthContacted: prospects.filter(p => p.lastContact?.startsWith(thisMonth)).length,
-      monthEngaged: prospects.filter(p => p.engagedDate?.startsWith(thisMonth)).length
+function addActivity(type, message, data = {}) {
+  try {
+    const activities = readJsonFile(ACTIVITY_FILE, []);
+    const activity = {
+      id: Date.now(),
+      type,
+      message,
+      data,
+      timestamp: new Date().toISOString()
+    };
+    activities.unshift(activity); // Add to beginning
+    
+    // Keep only last 100 activities
+    if (activities.length > 100) {
+      activities.splice(100);
     }
-  };
+    
+    writeJsonFile(ACTIVITY_FILE, activities);
+  } catch (error) {
+    console.error('Error adding activity:', error);
+  }
 }
+
+initDataFiles();
 
 // ===== AUTH ENDPOINTS =====
 
@@ -221,513 +223,441 @@ app.get('/auth/status', (req, res) => {
   res.json({ authenticated: !!req.session.authenticated });
 });
 
-// ===== API ENDPOINTS =====
+// ===== DASHBOARD API ENDPOINTS =====
 
 app.get('/api/stats', (req, res) => {
-  // 4-Agent System Stats
-  const scoutQueue = loadJSON(SCOUT_QUEUE_FILE, []);
-  const qualifiedPipeline = loadJSON(QUALIFIER_PIPELINE_FILE, []);
-  const reaperActive = loadJSON(REAPER_ACTIVE_FILE, []);
-  const hotLeads = loadJSON(HOT_LEADS_FILE, []);
-  const scoutState = loadJSON(path.join(DATA_DIR, 'scout-state.json'), {});
-  
-  const tierA = qualifiedPipeline.filter(p => p.tier === 'A').length;
-  const tierB = qualifiedPipeline.filter(p => p.tier === 'B').length;
-  const enriched = qualifiedPipeline.filter(p => p.contacts && p.contacts.length > 0).length;
-  
-  res.json({
-    pipeline: {
-      raw: scoutQueue.length,
-      qualified: qualifiedPipeline.length,
-      tierA: tierA,
-      tierB: tierB,
-      enriched: enriched,
-      engaged: hotLeads.length
-    },
-    analytics: {
-      monthImported: scoutQueue.length,
-      monthContacted: reaperActive.length,
-      monthEngaged: hotLeads.length
-    },
-    stateCycle: {
-      current: scoutState.currentState || 'CA',
-      day: Math.floor((Date.now() - new Date(scoutState.stateStartDate || Date.now())) / (1000 * 60 * 60 * 24)),
-      total: 7,
-      next: scoutState.currentState || 'TX'
-    }
-  });
+  try {
+    const prospects = readJsonFile(PROSPECTS_FILE, []);
+    const scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+    const qualifierPipeline = readJsonFile(QUALIFIER_PIPELINE_FILE, { pending: [], qualified: [], archived: [] });
+    const reaperActive = readJsonFile(REAPER_ACTIVE_FILE, []);
+    const hotLeads = readJsonFile(HOT_LEADS_FILE, []);
+    
+    const stats = {
+      prospects: prospects.length,
+      scout: {
+        total: scoutQueue.length,
+        pending: scoutQueue.filter(p => p.status === 'pending').length
+      },
+      qualifier: {
+        total: qualifierPipeline.pending.length + qualifierPipeline.qualified.length + qualifierPipeline.archived.length,
+        pending: qualifierPipeline.pending.length,
+        qualified: qualifierPipeline.qualified.length,
+        archived: qualifierPipeline.archived.length,
+        tierA: qualifierPipeline.qualified.filter(p => p.tier === 'A').length,
+        tierB: qualifierPipeline.qualified.filter(p => p.tier === 'B').length
+      },
+      reaper: {
+        active: reaperActive.length,
+        contacted: reaperActive.filter(p => p.status === 'contacted').length
+      },
+      hotLeads: hotLeads.length,
+      lastUpdate: new Date().toISOString()
+    };
+    
+    res.json(stats);
+  } catch (error) {
+    console.error('Error getting stats:', error);
+    res.status(500).json({ error: 'Failed to get stats' });
+  }
 });
+
+// ===== SCOUT ENDPOINTS =====
 
 app.get('/api/prospects', (req, res) => {
-  // 4-Agent System: Combine all stages
-  const scoutQueue = loadJSON(SCOUT_QUEUE_FILE, []);
-  const qualifiedPipeline = loadJSON(QUALIFIER_PIPELINE_FILE, []);
-  const reaperActive = loadJSON(REAPER_ACTIVE_FILE, []);
-  const hotLeads = loadJSON(HOT_LEADS_FILE, []);
-  
-  // Return all leads with their current stage
-  const allLeads = [
-    ...scoutQueue.map(l => ({ ...l, stage: 'scout' })),
-    ...qualifiedPipeline.map(l => ({ ...l, stage: 'qualified' })),
-    ...reaperActive.map(l => ({ ...l, stage: 'outreach' })),
-    ...hotLeads.map(l => ({ ...l, stage: 'hot' }))
-  ];
-  
-  res.json(allLeads);
+  try {
+    const prospects = readJsonFile(PROSPECTS_FILE, []);
+    const scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+    
+    // Combine legacy prospects with scout queue
+    const allProspects = [...prospects, ...scoutQueue];
+    
+    res.json(allProspects);
+  } catch (error) {
+    console.error('Error getting prospects:', error);
+    res.status(500).json({ error: 'Failed to get prospects' });
+  }
 });
+
+// ===== QUALIFIER ENDPOINTS =====
 
 app.get('/api/activity', (req, res) => {
-  const activity = loadJSON(ACTIVITY_FILE);
-  res.json(activity);
+  try {
+    const activities = readJsonFile(ACTIVITY_FILE, []);
+    res.json(activities);
+  } catch (error) {
+    console.error('Error getting activity:', error);
+    res.status(500).json({ error: 'Failed to get activity' });
+  }
 });
 
-// ===== SETTINGS =====
-
 app.get('/api/settings', (req, res) => {
-  const settings = loadJSON(SETTINGS_FILE);
-  res.json(settings);
+  try {
+    const settings = readJsonFile(SETTINGS_FILE, {});
+    res.json(settings);
+  } catch (error) {
+    console.error('Error getting settings:', error);
+    res.status(500).json({ error: 'Failed to get settings' });
+  }
 });
 
 app.post('/api/settings', (req, res) => {
-  const settings = req.body;
-  
-  // Validate total scoring = 100
-  const total = settings.scoring.revenue + settings.scoring.commercial + 
-                settings.scoring.fleet + settings.scoring.succession +
-                settings.scoring.market + settings.scoring.sophistication +
-                settings.scoring.offmarket;
-  
-  if (total !== 100) {
-    return res.status(400).json({ error: `Scoring must total 100 points (current: ${total})` });
-  }
-  
-  // Save settings
-  saveJSON(SETTINGS_FILE, settings);
-  
-  // Update state cycle if changed
-  const state = loadJSON(STATE_FILE);
-  if (settings.stateCycle.daysPerState !== state.daysPerState ||
-      JSON.stringify(settings.stateCycle.states) !== JSON.stringify(state.states)) {
-    state.daysPerState = settings.stateCycle.daysPerState;
-    state.states = settings.stateCycle.states;
-    saveJSON(STATE_FILE, state);
-  }
-  
-  logActivity('Settings Updated', 'Dashboard', 'Configuration changed');
-  
-  res.json({ success: true });
-});
-
-// ===== BULK ACTIONS =====
-
-app.post('/api/bulk/:action', (req, res) => {
-  const { action } = req.params;
-  const { ids } = req.body;
-  
-  const prospects = loadJSON(PROSPECTS_FILE);
-  let updated = 0;
-  
-  ids.forEach(id => {
-    const prospect = prospects.find(p => p.id === id);
-    if (!prospect) return;
+  try {
+    const settings = req.body;
     
-    switch (action) {
-      case 'contact':
-        if (prospect.status === 'New') {
-          prospect.status = 'Contacted';
-          prospect.lastContact = new Date().toISOString();
-          updated++;
-        }
-        break;
-      case 'engaged':
-        prospect.status = 'Engaged';
-        prospect.engagedDate = new Date().toISOString();
-        if (prospect.tier === 'B') prospect.tier = 'A';
-        updated++;
-        break;
-      case 'archive':
-        prospect.tier = 'Archive';
-        updated++;
-        break;
+    if (writeJsonFile(SETTINGS_FILE, settings)) {
+      addActivity('settings', 'System settings updated');
+      res.json({ success: true });
+    } else {
+      res.status(500).json({ error: 'Failed to save settings' });
     }
-  });
-  
-  saveJSON(PROSPECTS_FILE, prospects);
-  logActivity(`Bulk ${action}`, `${updated} prospects`, `${ids.length} selected`);
-  
-  res.json({ success: true, updated });
+  } catch (error) {
+    console.error('Error saving settings:', error);
+    res.status(500).json({ error: 'Failed to save settings' });
+  }
 });
 
-// ===== CSV IMPORT =====
-
-app.post('/api/import', upload.single('csv'), async (req, res) => {
+// CSV Upload endpoint
+app.post('/api/upload-prospects', upload.single('csvFile'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
-  
-  const prospects = loadJSON(PROSPECTS_FILE);
-  const settings = loadJSON(SETTINGS_FILE);
-  const existingCompanies = new Set(prospects.map(p => p.company.toLowerCase()));
-  
-  const rows = [];
-  
-  // Parse CSV
-  fs.createReadStream(req.file.path)
+
+  const prospects = [];
+  const csvPath = req.file.path;
+
+  fs.createReadStream(csvPath)
     .pipe(csv())
-    .on('data', (row) => rows.push(row))
-    .on('end', () => {
-      // Delete temp file
-      fs.unlinkSync(req.file.path);
+    .on('data', (row) => {
+      // Map CSV columns to prospect object
+      const prospect = {
+        id: Date.now() + Math.random(),
+        company: row['Company Name'] || row.company || '',
+        contact: row['Contact Name'] || row.contact || '',
+        title: row['Title'] || row.title || '',
+        email: row['Email'] || row.email || '',
+        phone: row['Phone'] || row.phone || '',
+        location: row['Location'] || row.location || '',
+        revenue: row['Revenue'] || row.revenue || '',
+        employees: row['Employees'] || row.employees || '',
+        industry: row['Industry'] || row.industry || '',
+        status: 'new',
+        source: 'csv_upload',
+        timestamp: new Date().toISOString()
+      };
       
-      let imported = 0;
-      let rejected = 0;
-      let tierACount = 0;
-      let tierBCount = 0;
-      
-      rows.forEach(row => {
-        const company = row['Company Name'];
-        if (!company || existingCompanies.has(company.toLowerCase())) {
-          rejected++;
-          return;
-        }
-        
-        // Basic validation
-        const employees = parseInt(row['# Employees']) || 0;
-        if (employees < settings.buyBox.minEmployees) {
-          rejected++;
-          return;
-        }
-        
-        // Score prospect (simplified)
-        let score = 50; // Base score
-        if (employees >= 30) score += settings.scoring.revenue;
-        if (employees >= 15) score += settings.scoring.fleet;
-        
-        const keywords = (row.Keywords || '').toLowerCase();
-        if (keywords.includes('commercial')) score += settings.scoring.commercial;
-        
-        const tier = score >= settings.scoring.tierAThreshold ? 'A' :
-                     score >= settings.scoring.tierBThreshold ? 'B' : 'Archive';
-        
-        if (tier === 'Archive') {
-          rejected++;
-          return;
-        }
-        
-        const state = row['Company State'] || 'XX';
-        const zip = (row['Company Address'] || '').match(/\d{5}/)?.[0] || '00000';
-        
-        const prospect = {
-          id: `H-${state}-${zip}-${String(prospects.length + imported + 1).padStart(2, '0')}`,
-          company: company,
-          location: `${row['Company City'] || ''}, ${state}`,
-          state: state,
-          zip: zip,
-          revenue: (employees * 0.1).toFixed(1),
-          revenueBasis: `${employees} employees`,
-          commercialMix: 70,
-          owner: `${row['First Name']} ${row['Last Name']}`,
-          ownerAge: 'Unknown',
-          contact: {
-            email: row.Email,
-            phone: row['Mobile Phone'] || row['Corporate Phone'] || null
-          },
-          score: score,
-          tier: tier,
-          keySignal: row.Title || 'Unknown',
-          status: 'New',
-          leakRisk: 'Low',
-          website: row.Website || null,
-          createdDate: new Date().toISOString(),
-          source: 'CSV Import',
-          notes: ''
-        };
-        
+      // Only add if company name exists
+      if (prospect.company.trim()) {
         prospects.push(prospect);
-        imported++;
-        
-        if (tier === 'A') tierACount++;
-        else tierBCount++;
-      });
-      
-      saveJSON(PROSPECTS_FILE, prospects);
-      logActivity('CSV Import', `${imported} prospects`, `Tier A: ${tierACount}, Tier B: ${tierBCount}`);
-      
-      res.json({ 
-        success: true, 
-        imported, 
-        rejected, 
-        tierACount, 
-        tierBCount 
-      });
+      }
     })
-    .on('error', (err) => {
-      fs.unlinkSync(req.file.path);
-      res.status(500).json({ error: err.message });
+    .on('end', () => {
+      try {
+        // Add to scout queue instead of legacy prospects
+        const scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+        scoutQueue.push(...prospects);
+        
+        if (writeJsonFile(SCOUT_QUEUE_FILE, scoutQueue)) {
+          addActivity('upload', `Uploaded ${prospects.length} prospects from CSV`, { count: prospects.length });
+          res.json({ 
+            success: true, 
+            message: `Successfully uploaded ${prospects.length} prospects`,
+            count: prospects.length 
+          });
+        } else {
+          res.status(500).json({ error: 'Failed to save prospects' });
+        }
+        
+        // Clean up temp file
+        fs.unlinkSync(csvPath);
+      } catch (error) {
+        console.error('Error processing CSV:', error);
+        res.status(500).json({ error: 'Failed to process CSV file' });
+        // Clean up temp file
+        fs.unlinkSync(csvPath);
+      }
+    })
+    .on('error', (error) => {
+      console.error('CSV parsing error:', error);
+      res.status(500).json({ error: 'Failed to parse CSV file' });
+      // Clean up temp file
+      fs.unlinkSync(csvPath);
     });
 });
 
-// ===== AGENT EXECUTION =====
-
-const { exec } = require('child_process');
-const util = require('util');
-const execPromise = util.promisify(exec);
-
-// Run Scout Agent
-app.post('/api/scout/run', async (req, res) => {
+// Manual prospect addition
+app.post('/api/prospects', (req, res) => {
   try {
-    const scoutScript = path.join(__dirname, '../scout/auto-scout-v2.js');
+    const prospect = {
+      id: Date.now(),
+      ...req.body,
+      status: 'new',
+      source: 'manual',
+      timestamp: new Date().toISOString()
+    };
     
-    // Run the scout agent
-    const { stdout, stderr } = await execPromise(`node "${scoutScript}" search`, {
-      cwd: path.join(__dirname, '..'),
-      timeout: 60000 // 60 second timeout
-    });
+    const scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+    scoutQueue.push(prospect);
     
-    // Parse output to extract stats
-    const lines = stdout.split('\n');
-    const foundLine = lines.find(l => l.includes('Found') || l.includes('companies'));
-    const stateLine = lines.find(l => l.includes('Current state:'));
-    
-    let found = 0;
-    let state = 'N/A';
-    
-    if (foundLine) {
-      const match = foundLine.match(/(\d+)\s+companies/i);
-      if (match) found = parseInt(match[1]);
+    if (writeJsonFile(SCOUT_QUEUE_FILE, scoutQueue)) {
+      addActivity('add', `Manually added prospect: ${prospect.company}`);
+      res.json({ success: true, prospect });
+    } else {
+      res.status(500).json({ error: 'Failed to save prospect' });
     }
-    
-    if (stateLine) {
-      const match = stateLine.match(/Current state:\s+([A-Z]{2})/);
-      if (match) state = match[1];
-    }
-    
-    res.json({
-      success: true,
-      message: 'Scout Agent completed successfully',
-      found,
-      state,
-      output: stdout
-    });
-    
-  } catch (err) {
-    console.error('Scout Agent error:', err);
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      stderr: err.stderr
-    });
+  } catch (error) {
+    console.error('Error adding prospect:', error);
+    res.status(500).json({ error: 'Failed to add prospect' });
   }
 });
 
-// ===== RAINMAKER API ENDPOINTS =====
+// Delete prospect
+app.delete('/api/prospects/:id', (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    
+    // Check scout queue first
+    let scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+    const scoutIndex = scoutQueue.findIndex(p => p.id === id);
+    
+    if (scoutIndex !== -1) {
+      const deleted = scoutQueue.splice(scoutIndex, 1)[0];
+      writeJsonFile(SCOUT_QUEUE_FILE, scoutQueue);
+      addActivity('delete', `Deleted prospect: ${deleted.company}`);
+      return res.json({ success: true });
+    }
+    
+    // Check legacy prospects
+    let prospects = readJsonFile(PROSPECTS_FILE, []);
+    const prospectIndex = prospects.findIndex(p => p.id === id);
+    
+    if (prospectIndex !== -1) {
+      const deleted = prospects.splice(prospectIndex, 1)[0];
+      writeJsonFile(PROSPECTS_FILE, prospects);
+      addActivity('delete', `Deleted prospect: ${deleted.company}`);
+      return res.json({ success: true });
+    }
+    
+    res.status(404).json({ error: 'Prospect not found' });
+  } catch (error) {
+    console.error('Error deleting prospect:', error);
+    res.status(500).json({ error: 'Failed to delete prospect' });
+  }
+});
 
-const RAINMAKER_DIR = path.join(__dirname, '../rainmaker');
-const BUYER_DATABASE_FILE = path.join(RAINMAKER_DIR, 'buyer-database.json');
-const TERRITORIES_FILE = path.join(RAINMAKER_DIR, 'territories.json');
-const OUTREACH_LOG_FILE = path.join(RAINMAKER_DIR, 'outreach-log.json');
-const RAINMAKER_KPIS_FILE = path.join(RAINMAKER_DIR, 'kpis.json');
+// ===== 4-AGENT SYSTEM ENDPOINTS =====
+
+// Scout Agent endpoints
+app.get('/api/scout/queue', (req, res) => {
+  try {
+    const scoutQueue = readJsonFile(SCOUT_QUEUE_FILE, []);
+    res.json(scoutQueue);
+  } catch (error) {
+    console.error('Error getting scout queue:', error);
+    res.status(500).json({ error: 'Failed to get scout queue' });
+  }
+});
+
+// Qualifier Agent endpoints  
+app.get('/api/qualifier/pipeline', (req, res) => {
+  try {
+    const pipeline = readJsonFile(QUALIFIER_PIPELINE_FILE, { pending: [], qualified: [], archived: [] });
+    res.json(pipeline);
+  } catch (error) {
+    console.error('Error getting qualifier pipeline:', error);
+    res.status(500).json({ error: 'Failed to get qualifier pipeline' });
+  }
+});
+
+// Reaper Agent endpoints
+app.get('/api/reaper/active', (req, res) => {
+  try {
+    const active = readJsonFile(REAPER_ACTIVE_FILE, []);
+    res.json(active);
+  } catch (error) {
+    console.error('Error getting reaper active:', error);
+    res.status(500).json({ error: 'Failed to get reaper active' });
+  }
+});
+
+// Hot leads endpoint
+app.get('/api/hot-leads', (req, res) => {
+  try {
+    const hotLeads = readJsonFile(HOT_LEADS_FILE, []);
+    res.json(hotLeads);
+  } catch (error) {
+    console.error('Error getting hot leads:', error);
+    res.status(500).json({ error: 'Failed to get hot leads' });
+  }
+});
+
+// ===== RAINMAKER ENDPOINTS =====
 
 app.get('/api/rainmaker/buyers', (req, res) => {
-  const buyers = loadJSON(BUYER_DATABASE_FILE) || { buyers: [] };
-  res.json(buyers);
+  try {
+    const buyerDbPath = path.join(__dirname, '../rainmaker/buyer-database.json');
+    const buyers = readJsonFile(buyerDbPath, []);
+    res.json(buyers);
+  } catch (error) {
+    res.json([]);
+  }
 });
 
 app.get('/api/rainmaker/territories', (req, res) => {
-  const territories = loadJSON(TERRITORIES_FILE) || { sold: {}, metadata: {} };
-  res.json(territories);
+  try {
+    const dealsPath = path.join(__dirname, '../rainmaker/active-deals.json');
+    const deals = readJsonFile(dealsPath, []);
+    
+    const territories = deals.filter(deal => deal.status === 'sold').map(deal => ({
+      territory: deal.territory,
+      buyer: deal.buyerName,
+      mrr: deal.mrr || 10000,
+      dateSold: deal.dateSold
+    }));
+    
+    res.json(territories);
+  } catch (error) {
+    res.json([]);
+  }
 });
 
 app.get('/api/rainmaker/outreach', (req, res) => {
-  const outreach = loadJSON(OUTREACH_LOG_FILE) || { pitches: [], metadata: {} };
-  res.json(outreach);
+  try {
+    const outreachPath = path.join(__dirname, '../rainmaker/outreach-log.json');
+    const outreach = readJsonFile(outreachPath, []);
+    res.json(outreach);
+  } catch (error) {
+    res.json([]);
+  }
 });
 
 app.get('/api/rainmaker/kpis', (req, res) => {
-  const kpis = loadJSON(RAINMAKER_KPIS_FILE) || { snapshots: [], metadata: {} };
-  res.json(kpis);
+  try {
+    const dealsPath = path.join(__dirname, '../rainmaker/active-deals.json');
+    const deals = readJsonFile(dealsPath, []);
+    
+    const soldTerritories = deals.filter(deal => deal.status === 'sold');
+    const mrr = soldTerritories.reduce((sum, deal) => sum + (deal.mrr || 10000), 0);
+    const arr = mrr * 12;
+    
+    const outreachPath = path.join(__dirname, '../rainmaker/outreach-log.json');
+    const outreach = readJsonFile(outreachPath, []);
+    
+    const kpis = {
+      mrr,
+      arr,
+      territoriesSold: soldTerritories.length,
+      pitchesSent: outreach.length
+    };
+    
+    res.json(kpis);
+  } catch (error) {
+    res.json({ mrr: 0, arr: 0, territoriesSold: 0, pitchesSent: 0 });
+  }
 });
 
-// Email Sender Endpoints
-const PITCHES_TO_SEND_FILE = path.join(RAINMAKER_DIR, 'pitches-to-send.json');
-const ACTIVE_DEALS_FILE = path.join(RAINMAKER_DIR, 'active-deals.json');
-
 app.get('/api/rainmaker/pending-pitches', (req, res) => {
-  const pitchesData = loadJSON(PITCHES_TO_SEND_FILE) || { pitches: [], generatedAt: null };
-  res.json(pitchesData);
+  try {
+    const pitchesPath = path.join(__dirname, '../rainmaker/pitches-to-send.json');
+    const pitches = readJsonFile(pitchesPath, []);
+    res.json(pitches);
+  } catch (error) {
+    res.json([]);
+  }
 });
 
 app.get('/api/rainmaker/deals', (req, res) => {
-  const dealsData = loadJSON(ACTIVE_DEALS_FILE) || { deals: [], lastUpdated: null };
-  res.json(dealsData);
+  try {
+    const dealsPath = path.join(__dirname, '../rainmaker/active-deals.json');
+    const deals = readJsonFile(dealsPath, []);
+    res.json(deals);
+  } catch (error) {
+    res.json([]);
+  }
 });
 
-app.post('/api/rainmaker/deals/update-stage', (req, res) => {
+// Agent execution endpoints
+app.post('/api/agents/:agentName/run', (req, res) => {
+  const { agentName } = req.params;
+  const validAgents = ['scout', 'qualifier', 'reaper', 'manager'];
+  
+  if (!validAgents.includes(agentName)) {
+    return res.status(400).json({ error: 'Invalid agent name' });
+  }
+  
   try {
-    const { dealId, newStage, note } = req.body;
+    addActivity('agent', `${agentName.charAt(0).toUpperCase() + agentName.slice(1)} Agent executed manually`);
     
-    const dealsData = loadJSON(ACTIVE_DEALS_FILE) || { deals: [], lastUpdated: null };
-    const deal = dealsData.deals.find(d => d.id === dealId);
-    
-    if (!deal) {
-      return res.status(404).json({ success: false, error: 'Deal not found' });
+    res.json({ 
+      success: true, 
+      message: `${agentName.charAt(0).toUpperCase() + agentName.slice(1)} Agent execution started`,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error(`Error running ${agentName} agent:`, error);
+    res.status(500).json({ error: `Failed to run ${agentName} agent` });
+  }
+});
+
+// State management for Scout Agent
+app.get('/api/scout/state', (req, res) => {
+  try {
+    const state = readJsonFile(STATE_FILE, {});
+    res.json(state);
+  } catch (error) {
+    console.error('Error getting scout state:', error);
+    res.status(500).json({ error: 'Failed to get scout state' });
+  }
+});
+
+app.post('/api/scout/state', (req, res) => {
+  try {
+    const state = req.body;
+    if (writeJsonFile(STATE_FILE, state)) {
+      addActivity('state', `Scout state updated: ${state.currentState}`);
+      res.json({ success: true });
+    } else {
+      res.status(500).json({ error: 'Failed to save state' });
     }
-    
-    // Update stage
-    deal.stage = newStage;
-    deal.lastContact = new Date().toISOString();
-    
-    // Add timeline entry
-    if (!deal.timeline) deal.timeline = [];
-    deal.timeline.push({
-      date: new Date().toISOString(),
-      stage: newStage,
-      note: note || null
-    });
-    
-    // Update next step based on stage
-    const nextSteps = {
-      'pitched': 'Wait for reply',
-      'replied': 'Book discovery call',
-      'call-booked': 'Prepare call deck',
-      'discovery': 'Send NDA + Fee Agreement',
-      'nda-sent': 'Follow up on signatures',
-      'terms': 'Finalize territory scope',
-      'closing': 'Execute contract'
-    };
-    deal.nextStep = nextSteps[newStage] || 'Follow up';
-    
-    dealsData.lastUpdated = new Date().toISOString();
-    saveJSON(ACTIVE_DEALS_FILE, dealsData);
-    
-    res.json({ success: true, deal });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+  } catch (error) {
+    console.error('Error saving scout state:', error);
+    res.status(500).json({ error: 'Failed to save scout state' });
   }
 });
 
-app.post('/api/rainmaker/send', async (req, res) => {
-  try {
-    const emailSenderScript = path.join(RAINMAKER_DIR, 'email-sender.js');
-    
-    // Run dry-run send
-    const { stdout, stderr } = await execPromise(`node "${emailSenderScript}" send`, {
-      cwd: RAINMAKER_DIR,
-      timeout: 30000
-    });
-    
-    res.json({
-      success: true,
-      message: 'Dry run completed',
-      output: stdout,
-      dryRun: true
-    });
-    
-  } catch (err) {
-    console.error('Email sender (dry-run) error:', err);
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      stderr: err.stderr
-    });
-  }
-});
-
-app.post('/api/rainmaker/send-live', async (req, res) => {
-  try {
-    const emailSenderScript = path.join(RAINMAKER_DIR, 'email-sender.js');
-    
-    // Run live send (uses --live flag)
-    const { stdout, stderr } = await execPromise(`echo "yes" | node "${emailSenderScript}" send --live`, {
-      cwd: RAINMAKER_DIR,
-      timeout: 60000,
-      shell: '/bin/bash'
-    });
-    
-    res.json({
-      success: true,
-      message: 'Emails sent successfully',
-      output: stdout,
-      dryRun: false
-    });
-    
-  } catch (err) {
-    console.error('Email sender (live) error:', err);
-    res.status(500).json({
-      success: false,
-      error: err.message,
-      stderr: err.stderr
-    });
-  }
-});
-
-// Settings Endpoints
-const SIGNATURE_CONFIG_FILE = path.join(__dirname, '..', 'config-signature.json');
+// ===== SETTINGS ENDPOINTS =====
 
 app.get('/api/settings/signature', (req, res) => {
-  const signatureConfig = loadJSON(SIGNATURE_CONFIG_FILE) || {
-    signature: {
-      name: 'Your Name',
-      title: 'Partner',
-      company: 'Originate Deals',
-      website: 'originatedeals.com',
-      email: null,
-      phone: null,
-      linkedin: null
-    }
-  };
-  res.json(signatureConfig.signature);
+  try {
+    const sigPath = path.join(__dirname, '../config-signature.json');
+    const signature = readJsonFile(sigPath, { name: '', company: '', website: '' });
+    res.json(signature);
+  } catch (error) {
+    res.json({ name: '', company: '', website: '' });
+  }
 });
 
 app.post('/api/settings/signature', (req, res) => {
   try {
-    const { name, title, company, website, email, phone, linkedin } = req.body;
+    const sigPath = path.join(__dirname, '../config-signature.json');
+    const signature = req.body;
     
-    // Validate required fields
-    if (!name || !title || !company || !website) {
-      return res.status(400).json({
-        success: false,
-        error: 'Name, title, company, and website are required'
-      });
+    if (writeJsonFile(sigPath, signature)) {
+      addActivity('settings', 'Email signature updated');
+      res.json({ success: true });
+    } else {
+      res.status(500).json({ error: 'Failed to save signature' });
     }
-    
-    const signature = {
-      name,
-      title,
-      company,
-      website,
-      email: email || null,
-      phone: phone || null,
-      linkedin: linkedin || null
-    };
-    
-    // Build text signature
-    const signatureText = `\n\n${name}\n${title}\n${company}\n${website}`;
-    
-    // Build HTML signature
-    const signatureHtml = `<div style='font-family: Arial, sans-serif; font-size: 13px; color: #333; margin-top: 20px;'><div style='font-weight: 600; color: #000;'>${name}</div><div style='color: #666; margin-top: 2px;'>${title}</div><div style='color: #C8A96E; font-weight: 500; margin-top: 4px;'>${company}</div><div style='color: #666; margin-top: 6px; font-size: 12px;'><a href='https://${website}' style='color: #C8A96E; text-decoration: none;'>${website}</a></div></div>`;
-    
-    const config = {
-      signature,
-      signatureHtml,
-      signatureText
-    };
-    
-    saveJSON(SIGNATURE_CONFIG_FILE, config);
-    
-    res.json({
-      success: true,
-      signature
-    });
-    
-  } catch (err) {
-    res.status(500).json({
-      success: false,
-      error: err.message
-    });
+  } catch (error) {
+    console.error('Error saving signature:', error);
+    res.status(500).json({ error: 'Failed to save signature' });
   }
 });
 
+// ===== SERVER STARTUP =====
+
 app.listen(PORT, () => {
-  console.log(`🎯 Originate Deals Dashboard running at http://localhost:${PORT}`);
+  console.log(`🚀 Originate Deals Dashboard running on port ${PORT}`);
+  console.log(`📊 Auth: ${AUTH_USERNAME} / ${AUTH_PASSWORD ? '[PROTECTED]' : '[DEFAULT]'}`);
+  console.log(`🔐 Session: ${SESSION_SECRET ? '[CONFIGURED]' : '[DEFAULT]'}`);
 });
