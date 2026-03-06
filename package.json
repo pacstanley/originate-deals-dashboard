@@ -1,0 +1,16 @@
+{
+  "name": "hunter-dashboard",
+  "version": "1.0.0",
+  "description": "Hunter Agent Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-basic-auth": "^1.2.1",
+    "express-session": "^1.19.0",
+    "multer": "^2.0.2",
+    "csv-parser": "^3.0.0"
+  }
+}

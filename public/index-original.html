@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hunter Control Center</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎯 HUNTER CONTROL CENTER</h1>
+      <div class="header-actions">
+        <button class="btn-secondary" onclick="runWorkflow()">⚡ Run Workflow</button>
+        <button class="btn-secondary" onclick="showModal('settings')">⚙️ Settings</button>
+        <div class="live-indicator">
+          <span class="pulse"></span> LIVE
+        </div>
+      </div>
+    </header>
+
+    <!-- Agent Navigation -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="scout">
+        <div class="tab-icon">🔍</div>
+        <div class="tab-label">Scout</div>
+        <div class="tab-desc">Find leads</div>
+      </button>
+      <button class="tab" data-tab="qualifier">
+        <div class="tab-icon">⚖️</div>
+        <div class="tab-label">Qualifier</div>
+        <div class="tab-desc">Score & tier</div>
+      </button>
+      <button class="tab" data-tab="reaper">
+        <div class="tab-icon">📧</div>
+        <div class="tab-label">Reaper</div>
+        <div class="tab-desc">Contact & handoff</div>
+      </button>
+      <button class="tab" data-tab="manager">
+        <div class="tab-icon">🎛️</div>
+        <div class="tab-label">Manager</div>
+        <div class="tab-desc">Analytics & control</div>
+      </button>
+    </nav>
+
+    <!-- Scout Tab -->
+    <div class="tab-content active" id="scout-tab">
+      <section class="agent-header">
+        <h2>🔍 Scout Agent - Lead Generation</h2>
+        <p class="agent-desc">Import Apollo CSVs and build raw lead queue</p>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Scout Queue</div>
+          <div class="stat-value" id="scout-queue">0</div>
+          <div class="stat-detail">Pending qualification</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Imported Today</div>
+          <div class="stat-value" id="scout-today">0</div>
+          <div class="stat-detail">New leads</div>
+        </div>
+      </section>
+
+      <section class="module">
+        <div class="module-header">
+          <h3>Import Apollo CSV</h3>
+          <button class="btn-primary" onclick="showModal('import')">📥 Import</button>
+        </div>
+        <div class="help-box">
+          <strong>What Scout does:</strong> Imports raw leads from Apollo. No validation yet - just captures company info, owner, contact details. Pass to Qualifier for scoring.
+        </div>
+        <div class="table-container">
+          <table class="prospects-table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Owner</th>
+                <th>Location</th>
+                <th>Employees</th>
+                <th>Contact</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="scout-tbody">
+              <tr class="empty-state">
+                <td colspan="6">No leads in queue. Import Apollo CSV to start.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Qualifier Tab -->
+    <div class="tab-content" id="qualifier-tab">
+      <section class="agent-header">
+        <h2>⚖️ Qualifier Agent - Scoring & Tiering</h2>
+        <p class="agent-desc">Validates buy-box, scores 0-100, assigns Tier A/B</p>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card tier-a">
+          <div class="stat-label">Tier A</div>
+          <div class="stat-value" id="qualifier-tierA">0</div>
+          <div class="stat-detail">90+ score</div>
+        </div>
+        <div class="stat-card tier-b">
+          <div class="stat-label">Tier B</div>
+          <div class="stat-value" id="qualifier-tierB">0</div>
+          <div class="stat-detail">75-89 score</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg Score</div>
+          <div class="stat-value" id="qualifier-avg">0</div>
+          <div class="stat-detail">Pipeline quality</div>
+        </div>
+      </section>
+
+      <section class="module">
+        <div class="module-header">
+          <h3>Qualified Pipeline</h3>
+          <div class="filters">
+            <select id="qualifier-tier-filter" class="filter-select">
+              <option value="all">All Tiers</option>
+              <option value="A">Tier A</option>
+              <option value="B">Tier B</option>
+            </select>
+            <button class="btn-secondary" onclick="exportQualified()">📤 Export</button>
+          </div>
+        </div>
+        <div class="help-box">
+          <strong>What Qualifier does:</strong> Checks buy-box (15+ employees, 60%+ commercial), scores with 100-point model, assigns tiers. Ready for Reaper outreach.
+        </div>
+        <div class="table-container">
+          <table class="prospects-table">
+            <thead>
+              <tr>
+                <th>Score</th>
+                <th>Tier</th>
+                <th>Company</th>
+                <th>Owner</th>
+                <th>Location</th>
+                <th>Revenue</th>
+                <th>Contacts</th>
+                <th>Breakdown</th>
+              </tr>
+            </thead>
+            <tbody id="qualifier-tbody">
+              <tr class="empty-state">
+                <td colspan="9">No qualified prospects yet. Run Qualifier to process scout queue.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="bulk-actions" id="qualifier-bulk" style="display: none;">
+          <button class="btn-primary" onclick="sendToReaper()">→ Send to Reaper</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Reaper Tab -->
+    <div class="tab-content" id="reaper-tab">
+      <section class="agent-header">
+        <h2>📧 Reaper Agent - Outreach & Handoff</h2>
+        <p class="agent-desc">Sends emails, tracks replies, marks engaged, alerts Slack</p>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Ready for Outreach</div>
+          <div class="stat-value" id="reaper-ready">0</div>
+          <div class="stat-detail">Enriched with contacts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Outreach</div>
+          <div class="stat-value" id="reaper-active">0</div>
+          <div class="stat-detail">Awaiting reply</div>
+        </div>
+        <div class="stat-card engaged">
+          <div class="stat-label">Hot Leads</div>
+          <div class="stat-value" id="reaper-hot">0</div>
+          <div class="stat-detail">Engaged</div>
+        </div>
+      </section>
+
+      <section class="module">
+        <div class="module-header">
+          <h3>📋 Enriched Leads (Ready for Outreach)</h3>
+          <button class="btn-primary" onclick="sendOutreach()">📧 Send Outreach (Coming Soon)</button>
+        </div>
+        <div class="help-box">
+          <strong>Status:</strong> These leads have been enriched with executive contacts. Email sending module not implemented yet.
+        </div>
+        <div class="table-container">
+          <table class="prospects-table">
+            <thead>
+              <tr>
+                <th>Score</th>
+                <th>Tier</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Revenue</th>
+                <th>Contacts</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reaper-ready-tbody">
+              <tr class="empty-state">
+                <td colspan="7">No enriched leads yet. Run Reaper Agent enrichment.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="module">
+        <h3>Active Outreach</h3>
+        <div class="help-box">
+          <strong>What Reaper does:</strong> Sends "Soft Pass" emails to qualified prospects. Monitors replies. When they respond "Yes"/"Maybe", marks as engaged and alerts Slack.
+        </div>
+        <div class="table-container">
+          <table class="prospects-table">
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th>Company</th>
+                <th>Owner</th>
+                <th>Contact</th>
+                <th>Sent</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reaper-active-tbody">
+              <tr class="empty-state">
+                <td colspan="6">No active outreach. Qualifier will feed prospects here.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="module">
+        <div class="module-header">
+          <h3>🔥 Hot Leads (Engaged)</h3>
+          <button class="btn-primary" onclick="exportHotLeads()">📤 Export for Buyers</button>
+        </div>
+        <div class="hot-leads-grid" id="hot-leads-grid">
+          <div class="empty-state-card">
+            <div class="empty-icon">🎯</div>
+            <p>No hot leads yet</p>
+            <p class="empty-hint">Engaged prospects appear here</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Manager Tab -->
+    <div class="tab-content" id="manager-tab">
+      <section class="agent-header">
+        <h2>🎛️ Manager Agent - Control Center</h2>
+        <p class="agent-desc">System analytics, settings, agent coordination</p>
+      </section>
+
+      <section class="module">
+        <h3>System Status</h3>
+        <div class="agent-status-grid">
+          <div class="agent-card">
+            <div class="agent-icon">🔍</div>
+            <div class="agent-name">Scout Agent</div>
+            <div class="agent-metric"><span id="scout-metric">0</span></div>
+            <div class="agent-status">Leads in queue</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">⚖️</div>
+            <div class="agent-name">Qualifier Agent</div>
+            <div class="agent-metric"><span id="qualifier-metric">0</span></div>
+            <div class="agent-status">Qualified leads</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">📧</div>
+            <div class="agent-name">Reaper Agent</div>
+            <div class="agent-metric"><span id="reaper-metric">0</span></div>
+            <div class="agent-status">Enriched & ready</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">🔥</div>
+            <div class="agent-name">Hot Leads</div>
+            <div class="agent-metric"><span id="hot-metric">0</span></div>
+            <div class="agent-status">Engaged prospects</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">This Month</div>
+          <div class="stat-value"><span id="manager-tierA">0</span>/20</div>
+          <div class="stat-detail">Tier A goal</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Hot Leads</div>
+          <div class="stat-value"><span id="manager-hot">0</span>/3</div>
+          <div class="stat-detail">Monthly goal</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Conversion Rate</div>
+          <div class="stat-value" id="manager-conversion">0%</div>
+          <div class="stat-detail">Qualified → Engaged</div>
+        </div>
+      </section>
+
+      <section class="module">
+        <h3>State Cycle</h3>
+        <div class="state-cycle">
+          <div class="state-info">
+            <div class="current-state" id="manager-state">CA</div>
+            <div class="state-progress">
+              <span>Day <span id="manager-day">0</span> of <span id="manager-total">7</span></span>
+            </div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="manager-progress" style="width: 0%"></div>
+          </div>
+          <div class="next-state">Next: <span id="manager-next">TX</span></div>
+        </div>
+      </section>
+
+      <section class="module">
+        <h3>Recent Activity</h3>
+        <div class="activity-log" id="manager-activity">
+          <div class="activity-item">Loading...</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Settings Modal (same as before) -->
+  <div class="modal" id="settings-modal">
+    <!-- Keep existing settings modal content -->
+  </div>
+
+  <!-- Import Modal -->
+  <div class="modal" id="import-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>📥 Import Apollo CSV</h2>
+        <button class="close-btn" onclick="closeModal('import')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="upload-zone" id="upload-zone">
+          <div class="upload-icon">📁</div>
+          <p>Drag & drop Apollo CSV here</p>
+          <input type="file" id="csv-file" accept=".csv" style="display: none;">
+          <button class="btn-primary" onclick="document.getElementById('csv-file').click()">Choose File</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('import')">Cancel</button>
+        <button class="btn-primary" id="import-btn" onclick="runImport()" disabled>Import</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=2"></script>
+</body>
+</html>

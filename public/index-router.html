@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hunter Control Center — Design Selection</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0a;
+      color: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    .container {
+      max-width: 800px;
+      text-align: center;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+      color: #C8A96E;
+    }
+    p {
+      color: #8A8A96;
+      margin-bottom: 3rem;
+      font-size: 1.1rem;
+    }
+    .designs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+    .design-card {
+      background: #111114;
+      border: 1px solid #242428;
+      border-radius: 8px;
+      padding: 2rem;
+      text-align: left;
+      transition: all 0.2s;
+    }
+    .design-card:hover {
+      border-color: #C8A96E;
+      transform: translateY(-4px);
+    }
+    .design-card h2 {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    .design-card p {
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+      color: #8A8A96;
+    }
+    .design-card a {
+      display: inline-block;
+      background: #C8A96E;
+      color: #0a0a0a;
+      padding: 0.75rem 1.5rem;
+      border-radius: 4px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .design-card a:hover {
+      background: #8B6F47;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 Hunter Control Center</h1>
+    <p>Choose your design</p>
+    
+    <div class="designs">
+      <div class="design-card">
+        <h2>Original Design</h2>
+        <p>Functional dashboard with dark theme and tab navigation. Currently active with all features working.</p>
+        <a href="index.html">View Original</a>
+      </div>
+      
+      <div class="design-card">
+        <h2>Sovereign Intelligence</h2>
+        <p>Premium redesign with left sidebar navigation, gold accents, and classified ops aesthetic. New design.</p>
+        <a href="index-sovereign.html">View Sovereign</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

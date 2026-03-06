@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Originate Deals</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Left Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <h1>🎯 Originate Deals</h1>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a class="nav-item active" data-section="scout">
+          <span class="icon">🔍</span>
+          <span>Scout</span>
+        </a>
+        <a class="nav-item" data-section="qualifier">
+          <span class="icon">⚖️</span>
+          <span>Qualifier</span>
+        </a>
+        <a class="nav-item" data-section="reaper">
+          <span class="icon">📡</span>
+          <span>Reaper</span>
+        </a>
+        <a class="nav-item" data-section="rainmaker">
+          <span class="icon">🎯</span>
+          <span>Rainmaker</span>
+        </a>
+        <div class="nav-divider"></div>
+        <a class="nav-item" data-section="manager">
+          <span class="icon">📊</span>
+          <span>Manager</span>
+        </a>
+        <a class="nav-item" data-section="settings">
+          <span class="icon">⚙️</span>
+          <span>Settings</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="live-indicator">
+          <div class="live-dot"></div>
+          <span>LIVE</span>
+        </div>
+        <button class="btn-logout" id="logoutBtn" title="Sign Out">
+          <span>🚪</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Scout Section -->
+      <section class="content-section active" id="scout">
+        <div class="section-header">
+          <h2>Scout Agent</h2>
+          <p>Lead Generation — Find & Import</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Scout Queue</div>
+            <div class="stat-value" id="scout-queue">0</div>
+            <div class="stat-detail">Pending qualification</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Imported Today</div>
+            <div class="stat-value" id="scout-today">0</div>
+            <div class="stat-detail">New leads</div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Lead Queue</h3>
+            <div style="display: flex; gap: 12px;">
+              <button class="btn-primary" onclick="runScoutAgent()">Run Scout Agent</button>
+              <button class="btn-secondary" onclick="showModal('import')">Import CSV</button>
+            </div>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable">Company</th>
+                  <th class="sortable">Owner</th>
+                  <th class="sortable">Location</th>
+                  <th class="sortable">Employees</th>
+                  <th class="sortable">Revenue</th>
+                  <th>Contact</th>
+                </tr>
+              </thead>
+              <tbody id="scout-tbody">
+                <tr class="empty-state">
+                  <td colspan="6">No leads in queue. Import Apollo CSV to start.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Qualifier Section -->
+      <section class="content-section" id="qualifier">
+        <div class="section-header">
+          <h2>Qualifier Agent</h2>
+          <p>Score & Tier — Buy-Box Validation</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Tier A</div>
+            <div class="stat-value" id="qualifier-tierA">0</div>
+            <div class="stat-detail">90+ score</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Tier B</div>
+            <div class="stat-value" id="qualifier-tierB">0</div>
+            <div class="stat-detail">75-89 score</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Avg Score</div>
+            <div class="stat-value" id="qualifier-avg">0</div>
+            <div class="stat-detail">Pipeline quality</div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Qualified Pipeline</h3>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable">Score</th>
+                  <th class="sortable">Tier</th>
+                  <th class="sortable">Company</th>
+                  <th class="sortable">Location</th>
+                  <th class="sortable">Revenue</th>
+                  <th>Contacts</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="qualifier-tbody">
+                <tr class="empty-state">
+                  <td colspan="7">No qualified leads yet. Run Qualifier Agent.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reaper Section -->
+      <section class="content-section" id="reaper">
+        <div class="section-header">
+          <h2>Reaper Agent</h2>
+          <p>Contact & Handoff — Outreach Management</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Ready for Outreach</div>
+            <div class="stat-value" id="reaper-ready">0</div>
+            <div class="stat-detail">Enriched with contacts</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Active Outreach</div>
+            <div class="stat-value" id="reaper-active">0</div>
+            <div class="stat-detail">Awaiting reply</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hot Leads</div>
+            <div class="stat-value" id="reaper-hot">0</div>
+            <div class="stat-detail">Engaged prospects</div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Enriched Leads</h3>
+            <button class="btn-secondary" onclick="sendOutreach()">Send Outreach</button>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable">Score</th>
+                  <th class="sortable">Tier</th>
+                  <th class="sortable">Company</th>
+                  <th class="sortable">Location</th>
+                  <th class="sortable">Revenue</th>
+                  <th>Contacts</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="reaper-ready-tbody">
+                <tr class="empty-state">
+                  <td colspan="7">No enriched leads yet. Run Reaper Agent enrichment.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rainmaker Section -->
+      <section class="content-section" id="rainmaker">
+        <div class="section-header">
+          <h2>Rainmaker Agent</h2>
+          <p>Territory Sales & Monetization — Buyer Pipeline</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">MRR</div>
+            <div class="stat-value" id="rainmaker-mrr">$0</div>
+            <div class="stat-detail">Monthly recurring</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">ARR</div>
+            <div class="stat-value" id="rainmaker-arr">$0</div>
+            <div class="stat-detail">Annual recurring</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Territories Sold</div>
+            <div class="stat-value" id="rainmaker-territories">0</div>
+            <div class="stat-detail">Exclusive rights</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pitches Sent</div>
+            <div class="stat-value" id="rainmaker-pitches">0</div>
+            <div class="stat-detail">Trojan Horse emails</div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Email Sender</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">Pending Pitches</span>
+          </div>
+          
+          <div style="margin-bottom: 20px; display: flex; gap: 12px; align-items: center;">
+            <button class="action-button" id="send-dry-run-btn" style="background: var(--card-bg); border: 1px solid var(--border); color: var(--text-primary);">
+              🔒 Preview Send (Dry Run)
+            </button>
+            <button class="action-button" id="send-live-btn" style="background: var(--gold); color: #000;">
+              📧 Send Live
+            </button>
+            <span id="pending-count" style="color: var(--text-secondary); font-size: 13px;"></span>
+          </div>
+
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Lead</th>
+                  <th>Buyer</th>
+                  <th>To</th>
+                  <th>Subject</th>
+                  <th>State</th>
+                  <th>Created</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="pending-pitches-tbody">
+                <tr class="empty-state">
+                  <td colspan="7">Loading pending pitches...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Deal Pipeline</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">Active Territory Deals</span>
+          </div>
+          
+          <!-- Pipeline Stages -->
+          <div style="display: flex; gap: 12px; margin-bottom: 24px; overflow-x: auto;">
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">Pitched</div>
+              <div class="pipeline-stage-count" id="stage-count-pitched">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">Replied</div>
+              <div class="pipeline-stage-count" id="stage-count-replied">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">Call Booked</div>
+              <div class="pipeline-stage-count" id="stage-count-call-booked">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">Discovery</div>
+              <div class="pipeline-stage-count" id="stage-count-discovery">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">NDA Sent</div>
+              <div class="pipeline-stage-count" id="stage-count-nda-sent">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage">
+              <div class="pipeline-stage-label">Terms</div>
+              <div class="pipeline-stage-count" id="stage-count-terms">0</div>
+            </div>
+            <div class="pipeline-stage-arrow">→</div>
+            <div class="pipeline-stage active">
+              <div class="pipeline-stage-label">Closing</div>
+              <div class="pipeline-stage-count" id="stage-count-closing">0</div>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Lead</th>
+                  <th>Buyer</th>
+                  <th>Territory</th>
+                  <th class="sortable">Stage</th>
+                  <th>Last Contact</th>
+                  <th>Next Step</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="deal-pipeline-tbody">
+                <tr class="empty-state">
+                  <td colspan="7">No active deals. Send pitches to start pipeline.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Buyer Database</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">PE Firms & Aggregators</span>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable">Buyer</th>
+                  <th class="sortable">Score</th>
+                  <th class="sortable">Tier</th>
+                  <th>Geography</th>
+                  <th>Recent Acquisition</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="rainmaker-buyers-tbody">
+                <tr class="empty-state">
+                  <td colspan="7">Loading buyer database...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Sold Territories</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">Exclusive Mandates</span>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Territory</th>
+                  <th>Client</th>
+                  <th class="sortable">MRR</th>
+                  <th class="sortable">Leads Routed</th>
+                  <th class="sortable">LOIs Signed</th>
+                  <th>Sold Date</th>
+                </tr>
+              </thead>
+              <tbody id="rainmaker-territories-tbody">
+                <tr class="empty-state">
+                  <td colspan="6">No territories sold yet. Pitch Tier 1 buyers.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Outreach Log</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">Trojan Horse Pitches</span>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Lead</th>
+                  <th>Buyer</th>
+                  <th>State</th>
+                  <th>Sent</th>
+                  <th>Status</th>
+                  <th>Velocity</th>
+                </tr>
+              </thead>
+              <tbody id="rainmaker-outreach-tbody">
+                <tr class="empty-state">
+                  <td colspan="6">No pitches sent yet. Run Rainmaker Agent.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Manager Section -->
+      <section class="content-section" id="manager">
+        <div class="section-header">
+          <h2>Manager Agent</h2>
+          <p>Analytics & Control — System Status</p>
+        </div>
+
+        <div class="agent-grid">
+          <div class="agent-card">
+            <div class="agent-icon">🔍</div>
+            <div class="agent-name">Scout Agent</div>
+            <div class="agent-metric" id="scout-metric">0</div>
+            <div class="agent-status">Leads in queue</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">⚖️</div>
+            <div class="agent-name">Qualifier Agent</div>
+            <div class="agent-metric" id="qualifier-metric">0</div>
+            <div class="agent-status">Qualified leads</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">📡</div>
+            <div class="agent-name">Reaper Agent</div>
+            <div class="agent-metric" id="reaper-metric">0</div>
+            <div class="agent-status">Enriched & ready</div>
+          </div>
+          <div class="agent-card">
+            <div class="agent-icon">🔥</div>
+            <div class="agent-name">Hot Leads</div>
+            <div class="agent-metric" id="hot-metric">0</div>
+            <div class="agent-status">Engaged prospects</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">This Month</div>
+            <div class="stat-value"><span id="manager-tierA">0</span>/20</div>
+            <div class="stat-detail">Tier A goal</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hot Leads</div>
+            <div class="stat-value"><span id="manager-hot">0</span>/3</div>
+            <div class="stat-detail">Monthly goal</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Conversion Rate</div>
+            <div class="stat-value" id="manager-conversion">0%</div>
+            <div class="stat-detail">Qualified → Engaged</div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Recent Activity</h3>
+          </div>
+          <div id="manager-activity" style="font-size: 12px; color: var(--text-secondary);">
+            <div style="padding: 16px 0; border-bottom: 1px solid var(--bg-border);">Loading...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Section -->
+      <section class="content-section" id="settings">
+        <div class="section-header">
+          <h2>Settings</h2>
+          <p>Configure Email Signature & Templates</p>
+        </div>
+
+        <div class="module">
+          <div class="module-header">
+            <h3>Email Signature</h3>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.12em;">Appears at bottom of pitch emails</span>
+          </div>
+          
+          <div style="max-width: 600px; margin-top: 20px;">
+            <form id="signature-form" style="display: grid; gap: 20px;">
+              <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="sig-name" class="form-input" placeholder="Pacome Holstein" required>
+              </div>
+              
+              <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="sig-title" class="form-input" placeholder="Partner" required>
+              </div>
+              
+              <div class="form-group">
+                <label>Company Name</label>
+                <input type="text" id="sig-company" class="form-input" placeholder="Originate Deals" required>
+              </div>
+              
+              <div class="form-group">
+                <label>Website</label>
+                <input type="text" id="sig-website" class="form-input" placeholder="originatedeals.com" required>
+              </div>
+              
+              <div class="form-group">
+                <label>Email (optional)</label>
+                <input type="email" id="sig-email" class="form-input" placeholder="contact@originatedeals.com">
+              </div>
+              
+              <div class="form-group">
+                <label>Phone (optional)</label>
+                <input type="text" id="sig-phone" class="form-input" placeholder="+1 (555) 123-4567">
+              </div>
+              
+              <div class="form-group">
+                <label>LinkedIn (optional)</label>
+                <input type="text" id="sig-linkedin" class="form-input" placeholder="linkedin.com/in/yourprofile">
+              </div>
+              
+              <div style="display: flex; gap: 12px; margin-top: 8px;">
+                <button type="submit" class="action-button" style="flex: 0 0 auto; padding: 12px 24px;">
+                  💾 Save Signature
+                </button>
+                <button type="button" id="preview-signature-btn" class="btn-secondary" style="padding: 12px 24px;">
+                  👁️ Preview
+                </button>
+              </div>
+            </form>
+            
+            <div id="signature-preview" style="margin-top: 32px; padding: 20px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px; display: none;">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">Preview:</div>
+              <div id="signature-preview-content" style="font-family: Arial, sans-serif; font-size: 13px; line-height: 1.6; color: var(--text-primary);">
+              </div>
+            </div>
+            
+            <div id="signature-save-message" style="margin-top: 16px; padding: 12px; background: var(--highlight); border: 1px solid var(--accent-primary); border-radius: 4px; color: var(--accent-primary); display: none;">
+              ✅ Signature saved successfully!
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
